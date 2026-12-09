@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PCB Trace Voltage Drop Calculator</title>
+<style>
+*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#eef2f6;color:#182638;margin:0}main{max-width:1000px;margin:auto;padding:24px}h1{font-size:28px;margin:0 0 8px}h2{font-size:19px}p{line-height:1.5;color:#536277}.panel{background:white;border:1px solid #d5dde6;border-radius:12px;padding:20px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}label{display:block;font-size:14px;font-weight:600}input,select,button{font:inherit;padding:10px;border:1px solid #aab8c8;border-radius:6px;width:100%;margin-top:6px;background:white;color:inherit}button{cursor:pointer;background:#174b70;color:white;width:auto}output{display:block;font-size:25px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums}.pass{color:#137347}.fail{color:#b42318}small{color:#536277}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:9px;text-align:right;border-bottom:1px solid #dbe2e9}td:first-child,th:first-child{text-align:left}meter{width:100%;height:22px}#error{color:#b42318}footer{font-size:13px;color:#536277}@media(max-width:500px){main{padding:12px}.panel{padding:12px}td,th{padding:5px}}
+</style><main><h1>PCB Trace Voltage Drop Calculator</h1><p>Estimate DC copper resistance, voltage loss and required trace width. All calculations run locally.</p>
+<form id="form" class="panel"><h2>Design inputs</h2><div class="grid">
+<label>One-way trace length<input id="length" type="number" min="0.000001" step="any" value="12" required></label>
+<label>Length unit<select id="lu"><option value="0.0254">inches</option><option value="0.001">mm</option><option value="0.3048">feet</option><option value="1">meters</option></select></label>
+<label>Width per conductor<input id="width" type="number" min="0.000001" step="any" value="100" required></label>
+<label>Width unit<select id="wu"><option value="0.0000254">mil</option><option value="0.001">mm</option></select></label>
+<label>Copper weight (oz/ft²)<input id="weight" type="number" min="0.000001" step="any" value="1" required></label>
+<label>Copper temperature (°C)<input id="temp" type="number" min="-50" max="200" step="any" value="20" required></label>
+<label>Supply voltage (V)<input id="voltage" type="number" min="0.000001" step="any" value="24" required></label>
+<label>Load input mode<select id="mode"><option value="power">Total watts</option><option value="density">Watts per foot</option><option value="current">Current (A)</option></select></label>
+<label>Load value<input id="load" type="number" min="0" step="any" value="10" required></label>
+<label>Conductors in series<select id="paths"><option value="2">Supply + return (2)</option><option value="1">Single trace (1)</option></select></label>
+<label>Load distribution<select id="distribution"><option value="1">Far-end load</option><option value="0.5">Uniformly distributed load</option></select></label>
+<label>Maximum drop (V/ft)<input id="limit" type="number" min="0.000001" step="any" value="0.05" required></label>
+<label>Resistance model<select id="model"><option value="ideal">Nominal copper</option><option value="cal">Measured calibration</option></select></label>
+</div><fieldset id="cal" hidden style="margin-top:16px;border:1px solid #d5dde6"><legend>Measured reference geometry</legend><div class="grid">
+<label>Measured resistance (ohms)<input id="refR" type="number" min="0.000001" step="any" value="0.1"></label>
+<label>Reference length (inches)<input id="refL" type="number" min="0.000001" step="any" value="12"></label>
+<label>Reference width (mil)<input id="refW" type="number" min="0.000001" step="any" value="100"></label>
+<label>Reference copper (oz)<input id="refOz" type="number" min="0.000001" step="any" value="1"></label>
+<label>Reference temperature (°C)<input id="refT" type="number" min="-50" max="200" step="any" value="20"></label>
+<label>Reference conductors<select id="refN"><option value="2">2</option><option value="1">1</option></select></label>
+</div><small>Use resistance measured with full current through the selected conductors. Fixed contact resistance does not scale like copper; exclude it where possible.</small></fieldset><p id="error" role="alert"></p><button type="reset">Reset defaults</button></form>
+<section class="panel" id="results" aria-live="polite"><h2>Calculated results</h2><div class="grid">
+<label>Total current<output id="amps"></output></label><label>Full-length resistance<output id="resistance"></output></label><label>Far-end voltage drop<output id="drop"></output></label><label>Voltage drop per foot<output id="perfoot"></output></label><label>Far-end voltage<output id="endV"></output></label><label>Copper power loss<output id="loss"></output></label><label>Minimum width per conductor<output id="needed"></output></label><label>Specification<output id="status"></output></label></div><p id="ratio"></p><meter id="bar" min="0" max="1" value="0"></meter></section>
+<section class="panel"><h2>Copper weight comparison</h2><table><thead><tr><th>Weight</th><th>Drop (V)</th><th>V/ft</th><th>Min. width (mil)</th><th>Result</th></tr></thead><tbody id="comparison"></tbody></table></section>
+<section class="panel"><h2>Calculation assumptions</h2><p>R = n × ρ × L / (w × t), with copper resistivity 1.724 × 10⁻⁸ Ω·m at 20°C, thickness 35 µm per oz, and temperature coefficient 0.00393/°C. Current = power / supply voltage (nominal, not a constant-power load solver). Far-end load: drop = IR, loss = I²R. Uniform load: drop = IR/2, loss = I²R/3. Required width assumes resistance scales inversely with width.</p><p>Equal-width conductors, constant temperature and uniform current draw are assumed. This is a voltage-drop estimator, not an IPC ampacity, thermal, clearance or safety certification tool. Validate actual copper thickness, narrow sections, contacts and operating temperature.</p></section><footer>Standalone calculator • no network requests or data collection</footer></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), n=id=>Number($(id).value);
+function calculate({L,w,oz,T,V,I,N,f,limit,cal}){
+ const tf=t=>1+0.00393*(t-20);
+ const rho=cal?cal.R*(cal.w*0.0000254)*(cal.oz*35e-6)/(cal.N*cal.L*0.0254*tf(cal.T)):1.724e-8;
+ const R=N*rho*tf(T)*L/(w*oz*35e-6), drop=I*R*f, perfoot=drop/(L/0.3048);
+ return {R,drop,perfoot,endV:V-drop,loss:I*I*R*(f===0.5?1/3:1),needed:w*perfoot/limit,pass:perfoot<=limit};
+}
+function update(){
+ const isCal=$("model").value==="cal";$("cal").hidden=!isCal;$("cal").disabled=!isCal;
+ if(!$("form").checkValidity()){ $("error").textContent="Enter valid values in all active fields."; $("results").hidden=true;$("comparison").replaceChildren();return; }
+ const L=n("length")*n("lu"),w=n("width")*n("wu"),V=n("voltage"),mode=$("mode").value;
+ const I=mode==="current"?n("load"):n("load")*(mode==="density"?L/0.3048:1)/V;
+ const a={L,w,oz:n("weight"),T:n("temp"),V,I,N:n("paths"),f:n("distribution"),limit:n("limit"),cal:isCal?{R:n("refR"),L:n("refL"),w:n("refW"),oz:n("refOz"),T:n("refT"),N:n("refN")}:null};
+ const r=calculate(a);
+ if(Object.values(r).some(v=>typeof v==="number"&&!Number.isFinite(v))){$("error").textContent="Calculation out of range."; $("results").hidden=true;$("comparison").replaceChildren();return;}
+ $("error").textContent="";$("results").hidden=false;
+ const put=(id,v,unit)=>{$(id).textContent=v.toFixed(4)+" "+unit};
+ put("amps",I,"A");put("resistance",r.R,"Ω");put("drop",r.drop,"V");put("perfoot",r.perfoot,"V/ft");put("endV",r.endV,"V");put("loss",r.loss,"W");$("needed").textContent=(r.needed/0.0000254).toFixed(2)+" mil / "+(r.needed*1000).toFixed(3)+" mm";
+ $("status").textContent=r.pass?"PASS":"FAIL";$("status").className=r.pass?"pass":"fail";$("ratio").textContent=(100*r.perfoot/a.limit).toFixed(1)+"% of allowable drop"+(r.endV<0?" — model outside usable voltage range":"");$("bar").value=Math.min(1,r.perfoot/a.limit);
+ $("comparison").replaceChildren();for(const oz of [0.5,1,2,3,4]){const b=calculate({...a,oz});const tr=document.createElement("tr");for(const x of [oz+" oz",b.drop.toFixed(4),b.perfoot.toFixed(4),(b.needed/0.0000254).toFixed(2),b.pass?"PASS":"FAIL"]){const td=document.createElement("td");td.textContent=x;tr.append(td)}tr.lastChild.className=b.pass?"pass":"fail";$("comparison").append(tr)}
+}
+$("form").addEventListener("input",update);$("form").addEventListener("reset",()=>setTimeout(update,0));$("form").addEventListener("submit",e=>e.preventDefault());update();
+</script></html>
