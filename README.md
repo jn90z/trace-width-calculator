@@ -45,3 +45,13 @@ Open `nonlinear-led.html` for a discrete, nonlinear resistive ladder model. Ente
 Outputs include individual string currents, voltage and current profiles, relative brightness (current-proportional proxy), junction voltages, input power, copper loss, peak rail current density, voltage-drop pass/fail, and comparisons across copper weights, rail widths and feed configurations. Export individual string results as CSV. Measured full-loop copper resistance can calibrate the effective resistivity.
 
 The solver uses damped Newton iteration on a tridiagonal resistive ladder, and bisection for CC mode. Identical uniformly spaced strings, fixed temperatures, equal-width rails and ideal feed wiring are assumed. Dual-end feeds use symmetry; independent feeds use equal source voltage. The current-proportional brightness proxy is not a photometric prediction. Extrapolation outside the supplied I–V curve and CC compliance are flagged. Maximum 2000 strings. Thirteen numerical checks cover KCL, energy conservation, feed configurations, odd string counts, CC, compliance, ballast and temperature. Browser UI has not been independently tested. No proprietary project data is included.
+
+## Choosing the correct power and measurement basis
+
+Total watts means the power across the entire modeled length. Watts per linear foot means power density, so total power increases with length. The linear calculator additionally supports watts per board and total supply current. Always use the actual electrical supply current of the measured reference, and its actual measured length. Do not mix a per-board current with a whole-fixture voltage drop.
+
+Physical loop resistance is measured with full current through the copper paths. A far-end test load has effective resistance ΔV/I equal to physical loop resistance. For a uniformly distributed single-end load, ΔV/I is approximately half the physical loop resistance. Select the corresponding reference type before selecting the proposed design load distribution; this avoids applying the distributed-load factor twice. Calibration is only as reliable as these assumptions.
+
+The basic calculator now displays total power, power density, allowable total voltage drop, and a width-by-copper-weight sweep. The linear calculator reports maximum fixture length at fixed W/ft (even if the initial input was total watts or current). The nonlinear calculator solves power from the chosen I–V curve and supply operating point rather than taking watts as a target; a drop PASS does not guarantee adequate power or brightness.
+
+Synthetic numerical checks verified width and copper scaling, calibration equivalence, length/current scaling, and minimum-width calculations. No customer measurements or project settings are embedded.
