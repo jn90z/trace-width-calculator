@@ -37,3 +37,11 @@ The model treats LED loads as uniform fixed current density q = W/ft / V. For lo
 Calibration scales effective copper resistivity and assumes measured resistance excludes fixed connectors/wires. Fifteen numerical assertions run automatically when the linear calculator opens, covering scaling, feed configurations, junctions, signed currents, calibration, required width and zero load. Browser UI is not covered by those assertions.
 
 No customer or project-specific information is included.
+
+## Nonlinear LED distribution calculator
+
+Open `nonlinear-led.html` for a discrete, nonlinear resistive ladder model. Enter board geometry, parallel strings per board, series LED count, copper geometry, LED I–V data (mA, V), reference and operating temperatures, temperature coefficient and optional ballast. The example I–V curve is synthetic. Select CV or CC with voltage compliance, and single-end, dual-end, center or independent feeds.
+
+Outputs include individual string currents, voltage and current profiles, relative brightness (current-proportional proxy), junction voltages, input power, copper loss, peak rail current density, voltage-drop pass/fail, and comparisons across copper weights, rail widths and feed configurations. Export individual string results as CSV. Measured full-loop copper resistance can calibrate the effective resistivity.
+
+The solver uses damped Newton iteration on a tridiagonal resistive ladder, and bisection for CC mode. Identical uniformly spaced strings, fixed temperatures, equal-width rails and ideal feed wiring are assumed. Dual-end feeds use symmetry; independent feeds use equal source voltage. The current-proportional brightness proxy is not a photometric prediction. Extrapolation outside the supplied I–V curve and CC compliance are flagged. Maximum 2000 strings. Thirteen numerical checks cover KCL, energy conservation, feed configurations, odd string counts, CC, compliance, ballast and temperature. Browser UI has not been independently tested. No proprietary project data is included.
