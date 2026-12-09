@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nonlinear LED Distribution Calculator</title><style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#182638;font:16px system-ui}main{max-width:1150px;margin:auto;padding:22px}section,form{background:white;border:1px solid #d5dde6;border-radius:12px;padding:20px;margin:16px 0}h2{font-size:19px}p,small{color:#536277;line-height:1.5}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}label{font-size:14px;font-weight:600}input,select,textarea,button{display:block;width:100%;font:inherit;padding:9px;margin-top:6px;border:1px solid #aab8c8;border-radius:6px;background:white}button{width:auto;cursor:pointer}output{display:block;font-size:23px;font-weight:700;margin-top:5px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:8px;text-align:right;border-bottom:1px solid #dbe2e9}.scroll{overflow:auto;max-height:500px}svg{width:100%;height:auto}fieldset{margin-top:16px;border:1px solid #d5dde6}a{color:#174b70}#error,#warning{color:#a52616}
+</style><main><nav><a href="index.html">Basic trace calculator</a> · <a href="linear-led.html">Linear fixture calculator</a> · Nonlinear LED calculator</nav><h1>Nonlinear LED distribution calculator</h1><p>Resistive ladder analysis of identical LED strings distributed along two power rails. Example curve is synthetic, not manufacturer data.</p><form id="form"><h2>Geometry, LED arrangement and supply</h2><div class="grid">
+<label>Board length (ft)<input id="length" required type="number" value="1" step="any" min="0.000001" ></label><label>Board width (mil)<input id="boardWidth" required type="number" value="1000" step="any" min="0.000001" ></label><label>Number of boards<input id="boards" required type="number" value="2" step="1" min="1" ></label><label>Parallel strings per board<input id="strings" required type="number" value="12" step="1" min="1" ></label><label>LEDs in series per string<input id="series" required type="number" value="3" step="1" min="1" ></label><label>Width per rail (mil)<input id="width" required type="number" value="100" step="any" min="0.000001" ></label><label>Copper weight (oz/ft²)<input id="oz" required type="number" value="1" step="any" min="0.000001" ></label><label>Copper temperature (°C)<input id="copperT" required type="number" value="25" step="any" min="-50" max="200"></label><label>LED junction temperature (°C)<input id="ledT" required type="number" value="25" step="any" min="-50" max="200"></label><label>I–V reference temperature (°C)<input id="refT" required type="number" value="25" step="any" min="-50" max="200"></label><label>Vf temperature coefficient (mV/°C per LED)<input id="tc" required type="number" value="-2" step="any" min="-100" max="100"></label><label>Ballast resistance per string (Ω)<input id="ballast" required type="number" value="0" step="any" min="0" ></label><label>Supply voltage / CC compliance (V)<input id="voltage" required type="number" value="9" step="any" min="0.000001" ></label><label>CC total current target (A)<input id="current" required type="number" value="0.2" step="any" min="0" ></label><label>Allowable drop (V/ft)<input id="limit" required type="number" value="0.05" step="any" min="0.000001" ></label>
+<label>Supply mode<select id="mode"><option value="cv">Constant voltage</option><option value="cc">Constant current</option></select></label><label>Feed configuration<select id="feed"><option value="single">Single-end daisy chain</option><option value="dual">Ideal dual-end</option><option value="center">Center-fed</option><option value="independent">Independent feeds</option></select></label><label>Resistance model<select id="model"><option value="nominal">Nominal copper</option><option value="cal">Measured loop resistance</option></select></label></div>
+<label>Single LED I–V curve (current mA, voltage V; one pair per line)<textarea id="curve" rows="7" required>0, 2.0
+1, 2.45
+5, 2.65
+10, 2.8
+20, 3.0
+40, 3.2</textarea></label><small>Start at zero current; both columns must increase. Linear interpolation and extrapolation above the last point. Replace example with measured or datasheet values.</small>
+<fieldset id="cal" hidden><legend>Reference copper loop measurement</legend><div class="grid"><label>Measured full loop resistance (Ω)<input id="R" required type="number" step="any" value="0.1" min="0.000001" ></label><label>Reference length (ft)<input id="L" required type="number" step="any" value="1" min="0.000001" ></label><label>Reference rail width (mil)<input id="w" required type="number" step="any" value="100" min="0.000001" ></label><label>Reference copper (oz)<input id="calOz" required type="number" step="any" value="1" min="0.000001" ></label><label>Reference copper temperature (°C)<input id="calT" required type="number" step="any" value="25" min="-50" max="200"></label></div><p>Measure full-current end-to-end supply and return resistance with LED loads disconnected. Exclude fixed contacts and wiring.</p></fieldset><p id="error" role="alert"></p><button type="submit">Calculate</button><button type="reset">Reset defaults</button></form>
+<div id="results"><section><h2>Results</h2><div id="metrics" class="grid"></div><p id="warning"></p></section><section><h2>Profiles along fixture</h2><div id="plots"></div><small>Brightness proxy assumes flux proportional to current; actual flux requires LED photometric data. Signed rail current positive toward right.</small></section><section><h2>Board junctions</h2><div class="scroll"><table><thead><tr><th>Distance (ft)</th><th>Min voltage (V)</th><th>Max voltage (V)</th></tr></thead><tbody id="junctions"></tbody></table></div></section><section><h2>Individual strings</h2><button id="csv">Export string data CSV</button><div class="scroll"><table><thead><tr><th>Board</th><th>String</th><th>Distance (ft)</th><th>Local voltage (V)</th><th>String current (mA)</th><th>Relative brightness (%)</th></tr></thead><tbody id="rows"></tbody></table></div></section><section><h2>Design comparison</h2><div class="scroll"><table><thead><tr><th>Feed</th><th>Copper (oz)</th><th>Rail (mil)</th><th>Supply V</th><th>Total A</th><th>Max drop V</th><th>Min/max current %</th><th>Loss W</th></tr></thead><tbody id="compare"></tbody></table></div></section></div>
+<section><h2>Model assumptions</h2><p>Identical strings centered uniformly within each board. Two equal rails are collapsed into differential loop resistance. The piecewise linear LED I–V curve is temperature shifted, and series ballast adds voltage proportional to current. A damped Newton solver enforces Kirchhoff current balance; CC mode searches source voltage up to compliance. All feeds have ideal equal source voltage; independent feeds share a common voltage, not separately regulated current. No thermal feedback, LED bin variation, external wire or connector losses, or driver dynamics. Current density is not an ampacity rating. The reported drop per foot uses total fixture length except independent feeds use one board length.</p><small id="tests"></small></section></main><script>
+
+function parseCurve(s){
+ const p=s.trim().split(/\n/).map(line=>line.trim().split(/[\s,;]+/).map(Number));
+ if(p.length<2||p.some((v,i)=>v.length!==2||v.some(x=>!Number.isFinite(x))||v[0]<0||v[1]<0||(i&&(v[0]<=p[i-1][0]||v[1]<=p[i-1][1])))||p[0][0]!==0)throw Error('Curve requires increasing current (mA), increasing voltage (V), and a first point at 0 mA.');
+ return p.map(([i,v])=>[i/1000,v]);
+}
+function solver(a){
+ const {curve,series,ballast,ledT,refT,tc,boards,strings,length,feed}=a;
+ const N=boards*strings,L=boards*length,dx=length/strings;
+ const tf=t=>1+.00393*(t-20);
+ const nominal=(w,oz,t)=>2*1.724e-8*.3048/(w*.0000254*oz*35e-6)*tf(t);
+ let k=nominal(a.width,a.oz,a.copperT);
+ if(a.cal)k*=a.cal.R/a.cal.L/nominal(a.cal.w,a.cal.oz,a.cal.T);
+ const r=k*dx, knots=curve.map(([i,v])=>[i,series*(v+tc/1000*(ledT-refT))+ballast*i]);
+ function load(v){
+  if(v<=knots[0][1])return [0,0];
+  let j=1;while(j<knots.length-1&&v>knots[j][1])j++;
+  const [i0,v0]=knots[j-1],[i1,v1]=knots[j],g=(i1-i0)/(v1-v0);
+  return [i0+g*(v-v0),g];
+ }
+ // Each independently fed board is its own chain. Other topologies split into
+ // powered spans; strings are placed at cell midpoints, including odd center splits.
+ const spans=[];
+ if(feed==='independent'){for(let b=0;b<boards;b++)spans.push({start:b*length,end:(b+1)*length,dir:1,indices:Array.from({length:strings},(_,i)=>b*strings+i)});}
+ else if(feed==='single')spans.push({start:0,end:L,dir:1,indices:Array.from({length:N},(_,i)=>i)});
+ else if(feed==='dual'){
+  // Symmetry of identical loads: no current across midpoint. A midpoint string
+  // is divided equally between the two half circuits.
+  spans.push({start:0,end:L/2,dir:1,indices:Array.from({length:Math.ceil(N/2)},(_,i)=>i),half:N%2?Math.floor(N/2):-1});
+  spans.push({start:L,end:L/2,dir:-1,indices:Array.from({length:Math.ceil(N/2)},(_,i)=>N-1-i),half:N%2?Math.floor(N/2):-1});
+ }else{
+  spans.push({start:L/2,end:0,dir:-1,indices:Array.from({length:Math.floor(N/2)},(_,i)=>Math.floor(N/2)-1-i)});
+  spans.push({start:L/2,end:L,dir:1,indices:Array.from({length:Math.floor(N/2)},(_,i)=>Math.ceil(N/2)+i)});
+ }
+ function atVoltage(V){
+  const rows=Array(N),profiles=[],segments=[];let total=0,loss=0,peak=0,maxDrop=0;
+  for(const span of spans){
+   const ids=span.indices,m=ids.length;if(!m){profiles.push([{x:span.start,v:V,i:0},{x:span.end,v:V,i:0}]);continue;}
+   const pos=ids.map(i=>(i+.5)*dx),dist=pos.map((x,i)=>Math.abs(x-(i?pos[i-1]:span.start)));
+   const weights=ids.map(i=>i===span.half?.5:1);
+   let v=Array(m).fill(V),converged=false;
+   // Newton with tridiagonal Jacobian, residual backtracking.
+   function residual(v){return v.map((x,i)=>{const g0=1/(k*dist[i]),g1=i+1<m?1/(k*dist[i+1]):0;return g0*(x-(i?v[i-1]:V))+g1*(x-(i+1<m?v[i+1]:x))+weights[i]*load(x)[0];});}
+   for(let iter=0;iter<100;iter++){
+    const F=residual(v),norm=Math.max(...F.map(Math.abs));if(norm<1e-9){converged=true;break;}
+    const c=[],d=[];
+    for(let i=0;i<m;i++){const g0=1/(k*dist[i]),g1=i+1<m?1/(k*dist[i+1]):0,b=g0+g1+weights[i]*load(v[i])[1],den=b+(i?g0*c[i-1]:0);c[i]=-g1/den;d[i]=(-F[i]+(i?g0*d[i-1]:0))/den;}
+    for(let i=m-2;i>=0;i--)d[i]-=c[i]*d[i+1];
+    let step=1;while(step>1e-7){const trial=v.map((x,i)=>x+step*d[i]);if(Math.max(...residual(trial).map(Math.abs))<norm){v=trial;break;}step/=2;}
+    if(step<=1e-7)break;
+   }
+   if(!converged)throw Error('Ladder solver did not converge; check inputs.');
+   const currents=v.map((x,i)=>load(x)[0]*weights[i]);let downstream=currents.reduce((s,x)=>s+x,0),prev=span.start,prevV=V;
+   total+=downstream;peak=Math.max(peak,downstream);
+   const profile=[{x:prev,v:V,i:span.dir*downstream}];
+   for(let i=0;i<m;i++){
+    loss+=downstream*downstream*k*dist[i];
+    segments.push({x0:prev,x1:pos[i],v0:prevV,v1:v[i],i:span.dir*downstream});
+    profile.push({x:pos[i],v:v[i],i:span.dir*downstream});
+    downstream-=currents[i];profile.push({x:pos[i],v:v[i],i:span.dir*downstream});
+    const old=rows[ids[i]];rows[ids[i]]={x:pos[i],v:v[i],i:currents[i]+(old?old.i:0)};
+    maxDrop=Math.max(maxDrop,V-v[i]);prev=pos[i];prevV=v[i];
+   }
+   profile.push({x:span.end,v:prevV,i:0});segments.push({x0:prev,x1:span.end,v0:prevV,v1:prevV,i:0});profiles.push(profile);
+  }
+  if(feed==='center'&&N%2){const i=Math.floor(N/2),cur=load(V)[0];rows[i]={x:L/2,v:V,i:cur};total+=cur;}
+  const minI=Math.min(...rows.map(x=>x.i)),maxI=Math.max(...rows.map(x=>x.i));
+  const junctions=Array.from({length:boards+1},(_,j)=>{const x=j*length;const hits=segments.filter(s=>x>=Math.min(s.x0,s.x1)-1e-10&&x<=Math.max(s.x0,s.x1)+1e-10).map(s=>s.x0===s.x1?s.v0:s.v0+(s.v1-s.v0)*(x-s.x0)/(s.x1-s.x0));return {x,min:Math.min(...hits),max:Math.max(...hits)};});
+  return {V,total,rows,profiles,junctions,loss,peak,maxDrop,minI,maxI,ratio:maxI?minI/maxI:null,extrapolated:maxI>curve[curve.length-1][0]+1e-10,k,L};
+ }
+ if(a.mode==='cv')return atVoltage(a.voltage);
+ let lo=0,hi=a.voltage,high=atVoltage(hi);
+ if(high.total<a.current){high.compliance=true;return high;}
+ for(let j=0;j<48;j++){const mid=(lo+hi)/2,res=atVoltage(mid);if(res.total<a.current)lo=mid;else hi=mid;}
+ return atVoltage((lo+hi)/2);
+}
+
+
+function selfTest(){
+ const a={curve:parseCurve('0,2\n10,3\n30,4'),series:1,ballast:0,ledT:25,refT:25,tc:-2,boards:2,strings:5,length:1,width:100,oz:1,copperT:25,feed:'single',mode:'cv',voltage:3,current:.1};
+ const s=solver(a),d=solver({...a,feed:'dual'}),c=solver({...a,feed:'center'}),p=solver({...a,feed:'independent'}),cc=solver({...a,mode:'cc',current:.05}),odd=solver({...a,boards:1,feed:'dual'}),oddC=solver({...a,boards:1,feed:'center'});
+ const check=(x,m)=>{if(!x)throw Error(m);},near=(x,y)=>Math.abs(x-y)<1e-7;
+ check(s.rows.length===10,'row count');check(s.rows[0].i>s.rows[9].i,'current gradient');check(d.maxDrop<s.maxDrop,'dual drop');check(c.maxDrop<s.maxDrop,'center drop');check(near(p.total,d.total),'independent symmetric');check(near(cc.total,.05),'CC target');check(near(s.total,s.rows.reduce((t,p)=>t+p.i,0)),'KCL');check(near(s.V*s.total,s.loss+s.rows.reduce((t,p)=>t+p.v*p.i,0)),'energy');check(odd.rows.length===5&&near(odd.total,odd.rows.reduce((t,p)=>t+p.i,0)),'odd dual');check(oddC.rows.length===5&&near(oddC.total,oddC.rows.reduce((t,p)=>t+p.i,0)),'odd center');check(solver({...a,mode:'cc',current:1}).compliance,'compliance');check(solver({...a,ballast:100}).total<s.total,'ballast');check(solver({...a,ledT:50}).total>s.total,'temperature');return '13 numerical checks passed';
+}
+
+const $=id=>document.getElementById(id),n=id=>Number($(id).value),fmt=(v,d=4)=>v===null?'—':Number.isFinite(v)?v.toFixed(d):'—';let last=null;
+function row(parent,values){const tr=document.createElement('tr');for(const v of values){const td=document.createElement('td');td.textContent=v;tr.append(td)}parent.append(tr);}
+function graph(series,L,key,label){
+ const vals=series.flat().map(p=>p[key]),min=Math.min(...vals, ...(key==='v'?[]:[0])),max=Math.max(...vals),range=max-min||1,X=x=>65+650*x/L,Y=y=>200-160*(y-min)/range;
+ let grid='';for(let i=0;i<=4;i++){const y=200-40*i;grid+='<path d="M65 '+y+'H715" stroke="#dbe2e9"/><text x="58" y="'+(y+4)+'" text-anchor="end" font-size="11">'+fmt(min+(max-min)*i/4,3)+'</text>';}
+ for(let i=0;i<=5;i++)grid+='<text x="'+X(L*i/5)+'" y="220" text-anchor="middle" font-size="11">'+fmt(L*i/5,2)+'</text>';
+ return '<svg viewBox="0 0 740 240" role="img" aria-label="'+label+' versus distance"><text x="65" y="20" font-weight="bold">'+label+'</text>'+grid+series.map(s=>'<path d="'+s.map((p,i)=>(i?'L':'M')+X(p.x)+' '+Y(p[key])).join(' ')+'" stroke="#176b9e" stroke-width="2" fill="none"/>').join('')+'<text x="390" y="237" text-anchor="middle" font-size="12">Distance (ft)</text></svg>';
+}
+function update(){
+ last=null;const cal=$('model').value==='cal';$('cal').hidden=!cal;$('cal').disabled=!cal;
+ try{
+ if(!$('form').checkValidity())throw Error('Enter valid inputs.');
+ const a={};for(const id of ['length','boardWidth','boards','strings','series','width','oz','copperT','ledT','refT','tc','ballast','voltage','current','limit'])a[id]=n(id);
+ for(const id of ['mode','feed'])a[id]=$(id).value;a.curve=parseCurve($('curve').value);a.cal=cal?{R:n('R'),L:n('L'),w:n('w'),oz:n('calOz'),T:n('calT')}:null;
+ if(a.boards*a.strings>2000)throw Error('Maximum 2000 strings per calculation.');
+ const r=solver(a);last={a,r};$('error').textContent='';$('results').hidden=false;
+ const pf=r.maxDrop/(a.feed==='independent'?a.length:r.L),brightness=r.ratio===null?'No light':fmt(100*r.ratio,2)+'%';
+ const metrics=[['LED count',a.boards*a.strings*a.series],['Supply voltage',fmt(r.V)+' V'],['Total current',fmt(r.total)+' A'],['Input power',fmt(r.V*r.total)+' W'],['Input power density',fmt(r.V*r.total/r.L)+' W/ft'],['Peak rail current',fmt(r.peak)+' A'],['Peak rail current density',fmt(r.peak/(a.width*.0254*a.oz*.035),2)+' A/mm²'],['Maximum drop',fmt(r.maxDrop)+' V'],['Drop per foot',fmt(pf)+' V/ft'],['Drop result',pf<=a.limit?'PASS':'FAIL'],['Copper loss',fmt(r.loss)+' W'],['Minimum string current',fmt(r.minI*1000,3)+' mA'],['Maximum string current',fmt(r.maxI*1000,3)+' mA'],['Min/max brightness proxy',brightness]];
+ $('metrics').replaceChildren();for(const [k,v] of metrics){const el=document.createElement('label'),o=document.createElement('output');el.textContent=k;o.textContent=v;el.append(o);$('metrics').append(el);}
+ $('warning').textContent=[r.compliance?'CC target not reached within voltage compliance.':'',r.extrapolated?'Some string currents exceed the supplied I–V curve; results extrapolated.':'',2*a.width>a.boardWidth?'Rails exceed available PCB width.':''].filter(Boolean).join(' ');
+ $('plots').innerHTML=graph(r.profiles,r.L,'v','Rail voltage (V)')+graph(r.profiles,r.L,'i','Signed rail current (A)')+graph([r.rows.map(p=>({...p,i:p.i*1000}))],r.L,'i','String current (mA)')+graph([r.rows.map(p=>({...p,b:r.maxI?100*p.i/r.maxI:0}))],r.L,'b','Relative brightness proxy (%)');
+ $('junctions').replaceChildren();for(const j of r.junctions)row($('junctions'),[fmt(j.x,3),fmt(j.min),fmt(j.max)]);
+ $('rows').replaceChildren();r.rows.forEach((p,i)=>row($('rows'),[Math.floor(i/a.strings)+1,i%a.strings+1,fmt(p.x,4),fmt(p.v),fmt(p.i*1000,3),fmt(r.maxI?100*p.i/r.maxI:0,2)]));
+ $('compare').replaceChildren();const variants=[a,...[1,2,3,4].map(oz=>({...a,oz})),...['single','dual','center','independent'].map(feed=>({...a,feed})),... [1.5,2].map(f=>({...a,width:a.width*f}))];const seen=new Set();
+ for(const b of variants){const key=[b.feed,b.oz,b.width].join();if(seen.has(key))continue;seen.add(key);const t=solver(b);row($('compare'),[b.feed,b.oz,fmt(b.width,1),fmt(t.V),fmt(t.total),fmt(t.maxDrop),fmt(t.ratio===null?null:100*t.ratio,2),fmt(t.loss)]);}
+ }catch(e){$('error').textContent=e.message;$('results').hidden=true;}
+}
+$('csv').onclick=()=>{if(!last)return;const {a,r}=last,lines=['board,string,distance_ft,voltage_V,current_mA,relative_brightness_pct',...r.rows.map((p,i)=>[Math.floor(i/a.strings)+1,i%a.strings+1,p.x,p.v,p.i*1000,r.maxI?100*p.i/r.maxI:0].join(','))];const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'})),link=document.createElement('a');link.href=url;link.download='led-string-results.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$('form').addEventListener('submit',e=>{e.preventDefault();update()});$('form').addEventListener('reset',()=>setTimeout(update,0));$('model').addEventListener('change',()=>{$('cal').hidden=$('model').value!=='cal';$('cal').disabled=$('cal').hidden;});$('tests').textContent=selfTest();update();
+</script></html>
