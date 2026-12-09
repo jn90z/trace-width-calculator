@@ -16,14 +16,14 @@ function fixture(a){
  let k=nominal(w,oz,T);
  if(a.cal){const c=a.cal;const refK=c.kind==='loop'?c.value/c.length:2*c.value/(c.current*c.length);k*=refK/nominal(c.width,c.oz,c.T);}
  const span=feed==='independent'?l:feed==='single'?L:L/2;
- const peak=q*span, maxDrop=k*q*span*span/2, norm=a.basis==='path'?span:L;
+ const peak=q*span, maxDrop=k*q*span*span/2, norm=feed==='independent'||a.basis==='path'?span:L;
  const perfoot=maxDrop/norm, required=w*perfoot/limit;
  function point(x,side='right'){
   let d,sign=1;
   if(feed==='single')d=x;
   else if(feed==='dual'){d=Math.min(x,L-x);sign=x<L/2?1:-1;}
-  else if(feed==='center'){d=Math.abs(x-L/2);sign=x<L/2?-1:1;}
-  else {d=x===L?l:x%l;if(side==='left'&&x>0&&Math.abs(d)<1e-9)d=l;}
+  else if(feed==='center'){d=Math.abs(x-L/2);sign=(x<L/2||(x===L/2&&side==='left'))?-1:1;}
+  else {const j=Math.round(x/l);const boundary=Math.abs(x-j*l)<1e-9*Math.max(1,l);d=boundary?(x===L||side==='left'&&j>0?l:0):x%l;}
   const drop=k*q*(span*d-d*d/2);
   return {x,drop,voltage:V-drop,current:sign*q*(span-d)};
  }
@@ -32,7 +32,7 @@ function fixture(a){
  // Maximum length under same load density and drop criterion, also requiring positive local voltage.
  let maxLength;
  if(!q)maxLength=Infinity;
- else if(feed==='independent')maxLength=maxDrop<V&&(a.basis==='path'?perfoot<=limit:maxDrop/l<=limit)?Infinity:0;
+ else if(feed==='independent')maxLength=maxDrop<V&&maxDrop/l<=limit?Infinity:0;
  else {const factor=feed==='single'?1:2;maxLength=Math.min(2*limit*factor*denom/(k*q),factor*Math.sqrt(2*V/(k*q)));}
  return {L,k,totalI:q*L,boardI:q*l,peak,maxDrop,perfoot,required,density:peak/(w*.0254*oz*.035),loss:k*q*q*span*span*L/3,maxLength,junctions,point,span,pass:perfoot<=limit&&maxDrop<V};
 }
@@ -46,14 +46,14 @@ function selfTest(){
  const cal=fixture({...a,cal:{kind:'drop',value:one.maxDrop,current:one.boardI,length:a.length,width:a.width,oz:a.oz,T:a.T}});eq(cal.maxDrop,s.maxDrop);
  eq(fixture({...a,width:s.required}).perfoot,a.limit);
  eq(fixture({...a,watts:0}).maxDrop,0);
- return '12 numerical regression checks passed';
+ eq(center.point(3,'left').current,-.75);eq(center.point(3,'right').current,.75);eq(ind.point(6).current,0);return '15 numerical regression checks passed';
 }
 
 const $=id=>document.getElementById(id),num=id=>Number($(id).value),fmt=(v,d=4)=>Number.isFinite(v)?v.toFixed(d):'Unlimited';
 function row(parent,values){const tr=document.createElement('tr');for(const v of values){const td=document.createElement('td');td.textContent=v;tr.append(td)}parent.append(tr);}
 function graph(r,a,key,label){
  const pts=[];for(let i=0;i<a.boards;i++){for(let j=0;j<=20;j++){const x=a.length*(i+j/20);pts.push(r.point(x,j===20?'left':'right'));}}
- if(a.feed==='center'||a.feed==='dual'){pts.push(r.point(r.L/2));pts.sort((a,b)=>a.x-b.x);}
+ if(a.feed==='center'||a.feed==='dual'){pts.push(r.point(r.L/2,'left'),r.point(r.L/2,'right'));pts.sort((a,b)=>a.x-b.x||(a.current-b.current));}
  const vals=pts.map(p=>p[key]),min=key==='voltage'?Math.min(...vals):Math.min(0,...vals),max=key==='voltage'?a.V:Math.max(0,...vals),range=max-min||1;
  const X=x=>65+650*x/r.L,Y=y=>200-160*(y-min)/range;
  let grid='';for(let i=0;i<=4;i++){const y=200-40*i;grid+='<path d="M65 '+y+'H715" stroke="#dbe2e9"/><text x="58" y="'+(y+4)+'" text-anchor="end" font-size="11">'+fmt(min+(max-min)*i/4,3)+'</text>';}
@@ -70,7 +70,7 @@ function update(){
  const fit=2*a.width<=num('boardWidth'), maxBoards=Number.isFinite(r.maxLength)?Math.max(0,Math.floor(r.maxLength/a.length)):'Unlimited';
  const metrics=[['Fixture length',fmt(r.L,2)+' ft'],['Total power',fmt(r.L*a.watts,2)+' W'],['Current per board',fmt(r.boardI,3)+' A'],['Total supply current',fmt(r.totalI,3)+' A'],['Peak rail current',fmt(r.peak,3)+' A'],['Peak current density',fmt(r.density,2)+' A/mm²'],['Loop resistance per foot',fmt(r.k)+' Ω/ft'],['Maximum drop',fmt(r.maxDrop)+' V'],['Minimum local voltage',fmt(a.V-r.maxDrop)+' V'],['Normalized drop',fmt(r.perfoot)+' V/ft'],['Copper loss',fmt(r.loss)+' W'],['Required width per rail',fmt(r.required,1)+' mil'],['Rail width / PCB width',fmt(200*a.width/num('boardWidth'),1)+'%'],['Max fixture length',Number.isFinite(r.maxLength)?fmt(r.maxLength,2)+' ft':'Unlimited'],['Max whole boards',String(maxBoards)],['Voltage-drop result',r.pass?'PASS':'FAIL']];
  $('metrics').replaceChildren();for(const [k,v] of metrics){const el=document.createElement('label'),o=document.createElement('output');el.textContent=k;o.textContent=v;if(k==='Voltage-drop result')o.className=r.pass?'pass':'fail';el.append(o);$('metrics').append(el);}
- $('warning').textContent=(!fit?'WARNING: rails exceed PCB width. ':'')+(2*r.required>num('boardWidth')?'Required rail widths exceed PCB width. ':'')+(r.maxDrop>=a.V?'Model outside usable voltage range. ':'')+(a.feed==='independent'?'Maximum length uses a per-board local criterion; verify external feed capacity.':'');
+ $('warning').textContent=(!fit?'WARNING: rails exceed PCB width. ':'')+(2*r.required>num('boardWidth')?'Required rail widths exceed PCB width. ':'')+(r.maxDrop>=a.V?'Model outside usable voltage range. ':'')+(a.feed==='independent'?'Independent feeds always use per-board normalization; verify external feed capacity.':'');
  $('plots').innerHTML=graph(r,a,'voltage','Voltage (V)')+graph(r,a,'current','Signed current (A)');
  $('junctions').replaceChildren();for(const j of r.junctions){const val=(p,k)=>p?fmt(p[k]):'—';row($('junctions'),[fmt(j.x,2),val(j.left,'voltage'),val(j.right,'voltage'),val(j.left,'drop'),val(j.right,'drop'),val(j.left,'current'),val(j.right,'current')]);}
  $('compare').replaceChildren();for(const oz of [.5,1,2,3,4]){const b=fixture({...a,oz});row($('compare'),[oz+' oz',fmt(b.maxDrop),fmt(b.perfoot),fmt(b.required,1),b.pass?'PASS':'FAIL']);}
