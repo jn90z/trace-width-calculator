@@ -1,0 +1,20 @@
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const read=p=>fs.readFileSync(p,'utf8');
+const script=p=>{const m=read(p).match(/<script>([\s\S]*?)<\/script>/);assert(m,p+' inline engine');return m[1];};
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9*Math.max(1,Math.abs(b)),a+' != '+b);
+for(const p of ['index.html','linear-led.html','nonlinear-led.html']){
+ new vm.Script(script(p),{filename:p});const h=read(p);for(const asset of ['suite.js','suite.css','manifest.webmanifest','icon.svg'])assert(h.includes(asset),p+' missing '+asset);
+}
+for(const p of ['suite.js','sw.js'])new vm.Script(read(p),{filename:p});
+const basic=script('index.html').split('function calculate(')[1].split('function update()')[0];
+const calc=Function('function calculate('+basic+'return calculate')();
+const a={L:.6096,w:.00254,oz:1,T:20,V:24,I:.5,N:2,f:1,limit:.04,cal:{R:.4,L:24,w:100,oz:1,T:20,N:2,f:1}};
+const r=calc(a);near(r.drop,.2);near(r.perfoot,.1);near(calc({...a,oz:2}).drop,.1);near(calc({...a,w:2*a.w}).drop,.1);near(calc({...a,f:.5}).drop,.1);near(calc({...a,f:.5,cal:{...a.cal,R:.2,f:.5}}).drop,.1);near(calc({...a,L:2*a.L,I:2*a.I}).drop,.8);near(calc({...a,w:r.needed}).perfoot,a.limit);
+console.log('Basic: 8 assertions passed');
+for(const p of ['linear-led.html','nonlinear-led.html']){
+ const core=script(p).split('const $=id=>')[0];console.log(p,Function(core+'return selfTest()')());
+}
+const m=JSON.parse(read('manifest.webmanifest'));assert.equal(m.scope,'./');assert.equal(m.start_url,'./index.html');for(const i of m.icons)assert(fs.existsSync(i.src));
+console.log('Syntax, asset references, manifest and numerical regressions passed');
