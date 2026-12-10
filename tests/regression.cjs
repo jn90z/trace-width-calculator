@@ -24,3 +24,23 @@ const th={current:2,width:100,oz:1,rise:10,layer:'external'};
 const tr=thermal(th);near(tr.width,30.764199672661377);near(thermal({...th,width:tr.width}).current,2);near(thermal({...th,width:tr.width}).rise,10);near(thermal({...th,oz:2}).width,tr.width/2);assert(thermal({...th,layer:'internal'}).width>tr.width);console.log('Thermal: 5 checks passed');
 for(const p of ['help.js','thermal.js'])new vm.Script(read(p),{filename:p});
 for(const p of ['index.html','linear-led.html','nonlinear-led.html'])assert(read(p).includes('help.js'));
+
+const preflight=require('../preflight.js');
+const pa={length:2,boards:3,boardWidth:1000,V:24,watts:6,p:100,m:200,oz:1,T:25,reserved:200,limit:.05,limitMode:'foot',basis:'fixture',feed:'single',thermal:true,rise:10,layer:'external',fabMin:0,margin:20,tolerance:0};
+const pr=preflight(pa);
+near(preflight({...pa,oz:2}).drop,pr.drop/2);
+near(preflight({...pa,feed:'dual'}).drop,pr.drop/4);
+near(preflight({...pa,feed:'center'}).drop,pr.drop/4);
+near(preflight({...pa,feed:'independent'}).drop,pr.drop/9);
+near(preflight({...pa,tolerance:10}).drop,pr.drop/.9);
+near(preflight({...pa,p:200,m:100}).drop,pr.drop);
+near(preflight({...pa,limitMode:'total',limit:.3}).limit,pr.limit);
+near(preflight({...pa,limitMode:'meter',limit:.05/.3048}).limit,pr.limit);
+near(preflight({...pa,limitMode:'percent',limit:.3/24*100}).limit,pr.limit);
+for(const feed of ['single','dual','center','independent']){
+ const x=preflight({...pa,feed});
+ const cal={kind:'distributed',feed,boards:pa.boards,length:pa.length,p:pa.p,m:pa.m,oz:pa.oz,T:pa.T,rows:[[x.total,x.drop]],method:'mean'};
+ near(preflight({...pa,cal}).drop,pr.drop);
+}
+new vm.Script(read('preflight.js'));new vm.Script(script('preflight.html'));
+console.log('Pre-layout: 13 synthetic checks passed');
