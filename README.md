@@ -2,6 +2,8 @@
 
 A dependency-free, offline HTML calculator for DC PCB copper resistance and voltage drop.
 
+**Web app:** https://jn90z.github.io/trace-width-calculator/
+
 ## Usage
 
 Download `index.html` and open it in a modern browser. No installation or server required.
@@ -55,3 +57,9 @@ Physical loop resistance is measured with full current through the copper paths.
 The basic calculator now displays total power, power density, allowable total voltage drop, and a width-by-copper-weight sweep. The linear calculator reports maximum fixture length at fixed W/ft (even if the initial input was total watts or current). The nonlinear calculator solves power from the chosen I–V curve and supply operating point rather than taking watts as a target; a drop PASS does not guarantee adequate power or brightness.
 
 Synthetic numerical checks verified width and copper scaling, calibration equivalence, length/current scaling, and minimum-width calculations. No customer measurements or project settings are embedded.
+
+## Web and offline features
+
+The three calculators share responsive navigation and system/light/dark themes. Save or clear one local configuration per calculator, or export/import JSON to manage multiple designs. Export a report CSV containing inputs, results and tables, or use Print / Save PDF and select the browser's PDF destination. Exports can contain confidential design inputs; they are generated locally. No analytics or application backend is included.
+
+GitHub Pages publishes the main branch root. The manifest and service worker provide offline caching after a successful initial online visit; install availability depends on browser support. Updates are fetched when online. For offline ZIP use, extract the entire archive so shared CSS and scripts are available; service workers require HTTPS or localhost. Browser storage can be cleared by the user or browser and is not a backup.
