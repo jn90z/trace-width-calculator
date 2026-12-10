@@ -18,3 +18,9 @@ for(const p of ['linear-led.html','nonlinear-led.html']){
 }
 const m=JSON.parse(read('manifest.webmanifest'));assert.equal(m.scope,'./');assert.equal(m.start_url,'./index.html');for(const i of m.icons)assert(fs.existsSync(i.src));
 console.log('Syntax, asset references, manifest and numerical regressions passed');
+
+const thermal=require('../thermal.js');
+const th={current:2,width:100,oz:1,rise:10,layer:'external'};
+const tr=thermal(th);near(tr.width,30.764199672661377);near(thermal({...th,width:tr.width}).current,2);near(thermal({...th,width:tr.width}).rise,10);near(thermal({...th,oz:2}).width,tr.width/2);assert(thermal({...th,layer:'internal'}).width>tr.width);console.log('Thermal: 5 checks passed');
+for(const p of ['help.js','thermal.js'])new vm.Script(read(p),{filename:p});
+for(const p of ['index.html','linear-led.html','nonlinear-led.html'])assert(read(p).includes('help.js'));
