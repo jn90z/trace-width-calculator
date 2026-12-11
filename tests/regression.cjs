@@ -44,3 +44,12 @@ for(const feed of ['single','dual','center','independent']){
 }
 new vm.Script(read('preflight.js'));new vm.Script(script('preflight.html'));
 console.log('Pre-layout: 13 synthetic checks passed');
+
+const opt=preflight({...pa,optimize:true});
+near(opt.minWidthP,opt.minWidthM);
+assert(opt.finalP+opt.finalM<=pr.finalP+pr.finalM);
+near(preflight({...pa,optimize:true,p:opt.minWidthP,m:opt.minWidthM}).drop,opt.limit);
+for(const p of ['index.html','linear-led.html','nonlinear-led.html','preflight.html']){
+ assert.equal(Number(read(p).match(/<input\b[^>]*\bid="limit"[^>]*\bvalue="([^"]+)"/)[1]),.025);
+}
+console.log('Optimized geometry and four factory defaults verified');
