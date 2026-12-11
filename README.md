@@ -4,9 +4,15 @@ A dependency-free, offline HTML calculator for DC PCB copper resistance and volt
 
 **Web app:** https://jn90z.github.io/trace-width-calculator/
 
+## v1.4 — Two primary calculators
+
+Use **Standard PCB Trace** for a conventional conductor and **LED PCB Trace** for distributed LED loads and daisy-chain sizing. The latter uses `preflight.html`. The default adjustable voltage-drop target is 0.025 V/ft, not an industry standard. The older linear and nonlinear pages remain available under Tools & settings as legacy/experimental tools; their existing local configurations are retained.
+
+The LED calculator shows predicted drop, allowable drop, minimum and recommended positive/negative widths, copper-weight comparisons and maximum chain length. Maximum length holds the entered power density, widths and temperature constant, even if the initial load was entered as total watts or current. It is bounded by the drop limit, positive local voltage, optional IPC-2221 current capacity and entered width budget. A result of no PCB limit for independent feeds does not imply unlimited supply capacity. The maximum length is a theoretical upper bound; the whole-board count is checked against the constraints. Center and dual feeds assume ideal symmetric source placement. Advanced settings retain measured calibration, width strategy, reserved space and manufacturing assumptions. The width budget is a preliminary geometric check; it does not verify routing or clearances. No PCB artwork or detailed simulation is required.
+
 ## Usage
 
-Download `index.html` and open it in a modern browser. No installation or server required.
+Download and extract the entire repository, then open `index.html` in a modern browser. No installation or server required.
 
 Enter trace length, width, copper weight, temperature, supply voltage and load. Select single conductor or equal-width supply and return, and far-end or uniformly distributed load. Set the allowable voltage drop per foot. Results update automatically, including required width and a copper-weight comparison.
 
@@ -25,7 +31,7 @@ This estimates voltage drop, not thermal ampacity, insulation clearance, or IPC 
 
 ## Linear LED fixture calculator
 
-Open `linear-led.html` directly, or follow the link from the basic calculator. Both pages work offline.
+Open `linear-led.html` directly or via Tools & settings (legacy calculator). Both pages work offline.
 
 - Individual PCB length, PCB width, number of boards, rail width, copper weight, temperature, supply voltage and W/ft.
 - Single-end daisy chain, ideal dual-end, center-fed and independent feeds.
@@ -60,7 +66,7 @@ Synthetic numerical checks verified width and copper scaling, calibration equiva
 
 ## Web and offline features
 
-The three calculators share responsive navigation and system/light/dark themes. Save or clear one local configuration per calculator, or export/import JSON to manage multiple designs. Export a report CSV containing inputs, results and tables, or use Print / Save PDF and select the browser's PDF destination. Exports can contain confidential design inputs; they are generated locally. No analytics or application backend is included.
+The calculators share responsive navigation and system/light/dark themes. Save or clear one local configuration per calculator, or export/import JSON to manage multiple designs. Export a report CSV containing inputs, results and tables, or use Print / Save PDF and select the browser's PDF destination. Exports can contain confidential design inputs; they are generated locally. No analytics or application backend is included.
 
 GitHub Pages publishes the main branch root. The manifest and service worker provide offline caching after a successful initial online visit; install availability depends on browser support. Updates are fetched when online. For offline ZIP use, extract the entire archive so shared CSS and scripts are available; service workers require HTTPS or localhost. Browser storage can be cleared by the user or browser and is not a backup.
 
@@ -70,7 +76,7 @@ The standard calculator includes IPC-2221 empirical thermal sizing, estimated cu
 
 ## LED PCB pre-layout sizing (v1.3)
 
-Open [Pre-layout LED](https://jn90z.github.io/trace-width-calculator/preflight.html) to screen uniform, independently sized positive and negative buses before routing. Enter board dimensions, count, operating load, feed configuration, copper weight, reserved layout width and acceptance criteria. The calculator compares copper alternatives, includes an optional thickness reduction and width margin, and preserves the specified positive-to-negative width ratio when sizing. Fit is a one-layer width-budget estimate, not a routing or clearance verification.
+Open [Pre-layout LED](https://jn90z.github.io/trace-width-calculator/preflight.html) to screen uniform, independently sized positive and negative buses before routing. Enter board dimensions, count, operating load, feed configuration, copper weight, reserved layout width and acceptance criteria. The calculator compares copper alternatives, includes an optional thickness reduction and width margin, and supports either minimum combined width (default equal rails) or preservation of the specified positive-to-negative width ratio when sizing. Fit is a one-layer width-budget estimate, not a routing or clearance verification.
 
 Measured calibration accepts multiple physical endpoint measurements (current in mA, Vin, Vout). Specify reference board count, actual reference geometry, feed and total versus per-board current. Mean, maximum and through-origin least-squares effective resistance are supported. For ideal uniform distributed loading, the physical loop resistance is inferred from the powered span and total reference current; measured effective resistance is not itself loop resistance. Direct loop measurements require full-current end-to-end resistance across both rails of the stated total reference length. Fixed wire/contact losses should be excluded. Calibration assumes the reference load distribution is representative and does not model nonlinear redistribution.
 
