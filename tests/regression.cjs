@@ -53,3 +53,25 @@ for(const p of ['index.html','linear-led.html','nonlinear-led.html','preflight.h
  assert.equal(Number(read(p).match(/<input\b[^>]*\bid="limit"[^>]*\bvalue="([^"]+)"/)[1]),.025);
 }
 console.log('Optimized geometry and four factory defaults verified');
+
+ // Independent hand calculations: constant-width rails at 20 C, no calibration.
+ const ma={...pa,p:100,m:100,T:20,thermal:false,margin:0,tolerance:0,limit:.025};
+ const mr=preflight(ma);
+ const handK=2*1.724e-8*.3048/(100*.0000254*35e-6);
+ near(mr.k,handK);
+ near(mr.drop,handK*(ma.watts/ma.V)*(ma.length*ma.boards)**2/2);
+ near(mr.maxLength,2*ma.limit/(handK*(ma.watts/ma.V)));
+ near(preflight({...ma,feed:'dual'}).maxLength,4*mr.maxLength);
+ near(preflight({...ma,feed:'center',basis:'path'}).maxLength,2*mr.maxLength);
+ const total=preflight({...ma,limitMode:'total',limit:.2});
+ near(total.maxLength,Math.sqrt(2*.2/(handK*(ma.watts/ma.V))));
+ assert.equal(preflight({...ma,boardWidth:250,reserved:100}).maxBoards,0);
+ assert.equal(preflight({...ma,watts:0}).maxBoards,Infinity);
+ assert.equal(preflight({...ma,feed:'independent',limit:10}).maxBoards,Infinity);
+ assert.equal(preflight({...ma,feed:'independent',limit:.0001}).maxBoards,0);
+ const mt=preflight({...ma,limit:100,thermal:true,rise:.1});
+ near(mt.maxLength,Math.min(Math.sqrt(2*ma.V/(handK*(ma.watts/ma.V))),mt.tp.current/(ma.watts/ma.V),200/(handK*(ma.watts/ma.V))));
+ const edge=preflight({...ma,limit:handK*(ma.watts/ma.V)*ma.length/2});
+ assert.equal(edge.maxBoards,1);
+ assert(preflight({...ma,boards:mr.maxBoards||1}).maxBoards===mr.maxBoards);
+ console.log('13 independent sizing and chain-limit checks passed');
