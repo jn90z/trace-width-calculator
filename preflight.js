@@ -25,8 +25,25 @@ function preflight(a){
  const equalWidth=Math.max(floor,2*base*tf(a.T)*factor/oz*q*span*span/2/target);
  const minWidthP=a.optimize?equalWidth:a.p*common,minWidthM=a.optimize?equalWidth:a.m*common;
  const finalP=minWidthP*margin,finalM=minWidthM*margin,available=a.boardWidth-a.reserved;
+ // Maximum chain length at the entered W/ft, widths and temperature.
+ // For symmetric feeds the longest powered span is half the fixture.
+ const capacity=Math.min(tp.current,tm.current),independent=a.feed==='independent',feedFactor=a.feed==='single'?1:2;
+ const geometryOK=a.p+a.m<=available&&Math.min(a.p,a.m)>=a.fabMin;
+ const voltageOK=(d,lim)=>d<=lim*(1+1e-12)&&d<a.V;
+ let maxLength=Infinity,maxBoards=Infinity;
+ if(!geometryOK){maxLength=0;maxBoards=0;}
+ else if(independent){if(!voltageOK(drop,limit)||(a.thermal&&peak>capacity)){maxLength=0;maxBoards=0;}}
+ else if(q>0){
+   const capDrop=Math.sqrt(2*a.V/(k*q))*feedFactor;
+   const capThermal=a.thermal?capacity/q*feedFactor:Infinity;
+   const capLimit=a.limitMode==='total'||a.limitMode==='percent'?Math.sqrt(2*limit/(k*q))*feedFactor:2*a.limit*(a.limitMode==='meter'?.3048:1)*feedFactor*(a.basis==='path'?1:feedFactor)/(k*q);
+   maxLength=Math.min(capDrop,capThermal,capLimit);
+   maxBoards=Math.floor(maxLength/a.length+1e-10);
+   const valid=n=>{const l=n*a.length,s=l/feedFactor,d=k*q*s*s/2,norm=a.basis==='path'?s:l,lim=a.limitMode==='total'?a.limit:a.limitMode==='percent'?a.V*a.limit/100:a.limit*norm*(a.limitMode==='meter'?.3048:1);return voltageOK(d,lim)&&(!a.thermal||q*s<=capacity*(1+1e-12));};
+   if(maxBoards>0&&!valid(maxBoards))maxBoards--;
+ }
  const checks=[{name:'Voltage drop',pass:drop<=limit&&drop<a.V},{name:'Copper width fits reserved layout',pass:a.p+a.m<=available},{name:'Fabricator minimum',pass:Math.min(a.p,a.m)>=a.fabMin}];if(a.thermal)checks.push({name:'IPC-2221 thermal estimate',pass:peak<=Math.min(tp.current,tm.current)});
- return {minWidthP,minWidthM,equalWidth,L,peak,total:q*L,norm,k,drop,loss,limit,scale,minP,minM,recP,recM,finalP,finalM,available,fit:finalP+finalM<=available,checks,pass:checks.every(x=>x.pass),factor,eff,tp,tm,oz,common,remaining:available-a.p-a.m};
+ return {maxLength,maxBoards,minWidthP,minWidthM,equalWidth,L,peak,total:q*L,norm,k,drop,loss,limit,scale,minP,minM,recP,recM,finalP,finalM,available,fit:finalP+finalM<=available,checks,pass:checks.every(x=>x.pass),factor,eff,tp,tm,oz,common,remaining:available-a.p-a.m};
 }
 root.PcbPreflight=preflight;if(typeof module!=='undefined')module.exports=preflight;
 })(globalThis);
