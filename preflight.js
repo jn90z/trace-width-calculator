@@ -1,5 +1,8 @@
 (function(root){'use strict';
 function preflight(a){
+ for(const key of ['length','boards','boardWidth','V','p','m','oz','limit'])if(!Number.isFinite(a[key])||a[key]<=0)throw Error('Invalid '+key);
+ if(!Number.isInteger(a.boards)||!Number.isFinite(a.watts)||a.watts<0||!Number.isFinite(a.tolerance)||a.tolerance<0||a.tolerance>=100||!Number.isFinite(a.margin)||a.margin<0||!Number.isFinite(a.reserved)||a.reserved<0||a.reserved>=a.boardWidth||!Number.isFinite(a.fabMin)||a.fabMin<0||!Number.isFinite(a.T)||a.T< -50||a.T>200)throw Error('Invalid design parameters');
+ if(a.thermal&&(!Number.isFinite(a.rise)||a.rise<=0))throw Error('Invalid temperature rise');
  const L=a.length*a.boards,q=a.watts/a.V,span=a.feed==='independent'?a.length:a.feed==='single'?L:L/2,peak=q*span,norm=a.feed==='independent'||a.basis==='path'?span:L;
  const rho=1.724e-8,tf=t=>1+.00393*(t-20),base=rho*.3048/(.0000254*35e-6),nom=(p,m,oz,T)=>base*tf(T)*(1/p+1/m)/oz;
  let factor=1,eff=null;
@@ -17,9 +20,13 @@ function preflight(a){
  const th=(width)=>root.PcbThermal({current:peak,width,oz,rise:a.rise,layer:a.layer});
  const tp=th(a.p),tm=th(a.m),reqP=Math.max(minP,a.thermal?tp.width:0,a.fabMin),reqM=Math.max(minM,a.thermal?tm.width:0,a.fabMin);
  const common=Math.max(scale,a.thermal?tp.width/a.p:0,a.thermal?tm.width/a.m:0,a.fabMin/a.p,a.fabMin/a.m);
- const finalP=a.p*common*margin,finalM=a.m*common*margin,available=a.boardWidth-a.reserved;
+ // With identical copper thickness and thermal constraints, equal rail widths minimize total occupied width.
+ const floor=Math.max(a.thermal?tp.width:0,a.fabMin);
+ const equalWidth=Math.max(floor,2*base*tf(a.T)*factor/oz*q*span*span/2/target);
+ const minWidthP=a.optimize?equalWidth:a.p*common,minWidthM=a.optimize?equalWidth:a.m*common;
+ const finalP=minWidthP*margin,finalM=minWidthM*margin,available=a.boardWidth-a.reserved;
  const checks=[{name:'Voltage drop',pass:drop<=limit&&drop<a.V},{name:'Copper width fits reserved layout',pass:a.p+a.m<=available},{name:'Fabricator minimum',pass:Math.min(a.p,a.m)>=a.fabMin}];if(a.thermal)checks.push({name:'IPC-2221 thermal estimate',pass:peak<=Math.min(tp.current,tm.current)});
- return {L,peak,total:q*L,norm,k,drop,loss,limit,scale,minP,minM,recP,recM,finalP,finalM,available,fit:finalP+finalM<=available,checks,pass:checks.every(x=>x.pass),factor,eff,tp,tm,oz,common,remaining:available-a.p-a.m};
+ return {minWidthP,minWidthM,equalWidth,L,peak,total:q*L,norm,k,drop,loss,limit,scale,minP,minM,recP,recM,finalP,finalM,available,fit:finalP+finalM<=available,checks,pass:checks.every(x=>x.pass),factor,eff,tp,tm,oz,common,remaining:available-a.p-a.m};
 }
 root.PcbPreflight=preflight;if(typeof module!=='undefined')module.exports=preflight;
 })(globalThis);
